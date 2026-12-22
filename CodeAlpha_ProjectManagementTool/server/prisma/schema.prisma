@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum Status {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+model User {
+  id           String @id @default(cuid())
+  name         String
+  email        String @unique
+  passwordHash String
+  memberships  Membership[]
+  createdTasks Task[] @relation("Creator")
+  assignedTasks Task[] @relation("Assignee")
+  comments      Comment[]
+  notifications Notification[]
+  createdAt   DateTime @default(now())
+}
+model Project {
+  id          String @id @default(cuid())
+  name        String
+  description String @default("")
+  color       String @default("#6e7be8")
+  members     Membership[]
+  tasks       Task[]
+  createdAt   DateTime @default(now())
+}
+model Membership {
+  userId    String
+  projectId String
+  role      String @default("MEMBER")
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@id([userId, projectId])
+  @@index([projectId])
+}
+model Task {
+  id          String @id @default(cuid())
+  projectId   String
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String @default("")
+  status      Status @default(TODO)
+  priority    Priority @default(MEDIUM)
+  dueDate     DateTime?
+  creatorId   String
+  creator     User @relation("Creator", fields:[creatorId], references:[id])
+  assigneeId  String?
+  assignee    User? @relation("Assignee", fields:[assigneeId], references:[id], onDelete:SetNull)
+  comments    Comment[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([projectId, status])
+}
+model Comment {
+  id          String @id @default(cuid())
+  taskId      String
+  task        Task @relation(fields:[taskId], references:[id], onDelete:Cascade)
+  authorId    String
+  author      User @relation(fields:[authorId], references:[id])
+  body        String
+  createdAt   DateTime @default(now())
+  @@index([taskId])
+}
+model Notification {
+  id        String @id @default(cuid())
+  userId    String
+  user      User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  projectId String
+  message   String
+  read      Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([userId,read])
+}
